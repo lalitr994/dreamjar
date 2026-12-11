@@ -3,10 +3,13 @@
 -- Writes to dreams / dream_pages: only the Worker (service role), so the
 -- 1-dream-per-day limit and content softening cannot be bypassed from the browser.
 
-create type public.mood as enum ('happy', 'weird', 'scary', 'calm');
+do $$ begin
+  create type public.mood as enum ('happy', 'weird', 'scary', 'calm');
+exception when duplicate_object then null;
+end $$;
 
 -- ---------------------------------------------------------------- profiles
-create table public.profiles (
+create table if not exists public.profiles (
   id           uuid primary key references auth.users on delete cascade,
   display_name text,
   timezone     text not null default 'UTC',
@@ -26,12 +29,13 @@ begin
 end;
 $$;
 
+drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
 -- ------------------------------------------------------------------ dreams
-create table public.dreams (
+create table if not exists public.dreams (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null references auth.users on delete cascade,
   dream_date  date not null,          -- local date in the user's timezone
@@ -45,10 +49,10 @@ create table public.dreams (
   unique (user_id, dream_date)        -- hard guard: 1 dream per user per day
 );
 
-create index dreams_user_date_idx on public.dreams (user_id, dream_date desc);
+create index if not exists dreams_user_date_idx on public.dreams (user_id, dream_date desc);
 
 -- ------------------------------------------------------------- dream_pages
-create table public.dream_pages (
+create table if not exists public.dream_pages (
   id            uuid primary key default gen_random_uuid(),
   dream_id      uuid not null references public.dreams on delete cascade,
   user_id       uuid not null references auth.users on delete cascade,
@@ -65,11 +69,25 @@ alter table public.profiles    enable row level security;
 alter table public.dreams      enable row level security;
 alter table public.dream_pages enable row level security;
 
-create policy "own profile: read"   on public.profiles for select using (id = (select auth.uid()));
+drop policy if exists "own profile: read" on public.profiles;
+create policy "own profile: read" on public.profiles for select using (id = (select auth.uid()));
+drop policy if exists "own profile: update" on public.profiles;
 create policy "own profile: update" on public.profiles for update using (id = (select auth.uid()))
                                                           with check (id = (select auth.uid()));
 
-create policy "own dreams: read"    on public.dreams      for select using (user_id = (select auth.uid()));
-create policy "own dreams: delete"  on public.dreams      for delete using (user_id = (select auth.uid()));
-create policy "own pages: read"     on public.dream_pages for select using (user_id = (select auth.uid()));
+drop policy if exists "own dreams: read" on public.dreams;
+create policy "own dreams: read" on public.dreams      for select using (user_id = (select auth.uid()));
+drop policy if exists "own dreams: delete" on public.dreams;
+create policy "own dreams: delete" on public.dreams      for delete using (user_id = (select auth.uid()));
+drop policy if exists "own pages: read" on public.dream_pages;
+create policy "own pages: read" on public.dream_pages for select using (user_id = (select auth.uid()));
 -- No insert/update policies on dreams/dream_pages: only the service role (Worker) writes them.
+
+-- ------------------------------------------------------------------- grants
+-- Explicit, so this works even when "auto-expose new tables" is off. RLS still limits rows.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, update on public.profiles    to authenticated;
+grant select, delete on public.dreams      to authenticated;
+grant select         on public.dream_pages to authenticated;
+grant all on public.profiles, public.dreams, public.dream_pages to service_role;
+grant usage on type public.mood to authenticated, service_role;

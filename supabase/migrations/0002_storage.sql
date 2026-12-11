@@ -6,10 +6,12 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('dream-images', 'dream-images', false, 5242880, array['image/png', 'image/jpeg', 'image/webp'])
 on conflict (id) do nothing;
 
+drop policy if exists "dream images: read own" on storage.objects;
 create policy "dream images: read own"
   on storage.objects for select
   using (bucket_id = 'dream-images' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
+drop policy if exists "dream images: delete own" on storage.objects;
 create policy "dream images: delete own"
   on storage.objects for delete
   using (bucket_id = 'dream-images' and (storage.foldername(name))[1] = (select auth.uid())::text);

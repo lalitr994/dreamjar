@@ -1,5 +1,5 @@
 -- Per-user daily counters for free-tier protection (transcribe, redraw, fix...).
-create table public.usage_counters (
+create table if not exists public.usage_counters (
   user_id uuid not null references auth.users on delete cascade,
   day     date not null default current_date,
   kind    text not null,
@@ -28,3 +28,8 @@ end;
 $$;
 
 revoke execute on function public.bump_usage(uuid, text, int) from public, anon, authenticated;
+grant execute on function public.bump_usage(uuid, text, int) to service_role;
+grant all on public.usage_counters to service_role;
+
+-- Make the new tables visible to the API immediately.
+notify pgrst, 'reload schema';

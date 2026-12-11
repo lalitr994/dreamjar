@@ -17,7 +17,7 @@ PROVIDERS_STT = "groq-whisper,cf-whisper"
 PROVIDERS_STORY = "groq-llama,cf-llm"
 PROVIDERS_IMAGE = "cf-flux,pollinations"
 # SUPABASE_URL is set here too (not secret); fill in yours
-SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+SUPABASE_URL = "https://syncwqmcqfzkdhtiqjrx.supabase.co"
 
 # Secrets (set with `wrangler secret put NAME`, or .dev.vars locally):
 #   SUPABASE_SERVICE_ROLE_KEY   - server-side DB writes + image uploads
