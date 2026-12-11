@@ -1,0 +1,17 @@
+{
+  "name": "dreamjar",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @dreamjar/web",
+    "dev:worker": "npm run dev -w @dreamjar/worker",
+    "build": "npm run build -w @dreamjar/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node scripts/test-story.ts && node scripts/test-journal.ts",
+    "deploy:worker": "npm run deploy -w @dreamjar/worker"
+  },
+  "type": "module"
+}

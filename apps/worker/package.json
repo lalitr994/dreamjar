@@ -1,0 +1,21 @@
+{
+  "name": "@dreamjar/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@dreamjar/shared": "^0.0.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "jose": "^6.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.173.1"
+  }
+}

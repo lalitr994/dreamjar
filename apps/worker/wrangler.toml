@@ -1,0 +1,28 @@
+name = "dreamjar-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Images are stored in Supabase Storage (bucket "dream-images"), not R2.
+
+# Workers AI (free daily allowance) - Flux images + LLM fallback
+[ai]
+binding = "AI"
+
+[vars]
+# Comma-separated web origins allowed by CORS
+ALLOWED_ORIGINS = "http://localhost:5173"
+# Provider selection: "primary,fallback" - swap by config, no code changes
+PROVIDERS_STT = "groq-whisper,cf-whisper"
+PROVIDERS_STORY = "groq-llama,cf-llm"
+PROVIDERS_IMAGE = "cf-flux,pollinations"
+# SUPABASE_URL is set here too (not secret); fill in yours
+SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+
+# Secrets (set with `wrangler secret put NAME`, or .dev.vars locally):
+#   SUPABASE_SERVICE_ROLE_KEY   - server-side DB writes + image uploads
+#   SUPABASE_JWT_SECRET         - optional, only for legacy HS256 projects
+#   GROQ_API_KEY                - free tier
+#   TURNSTILE_SECRET_KEY        - free
+#   POLLINATIONS_TOKEN          - optional, raises Pollinations' anonymous rate limit
+# Optional model overrides (vars): GROQ_STORY_MODEL, CF_STORY_MODEL, CF_IMAGE_MODEL
