@@ -17,7 +17,7 @@ import type { Env } from './env';
 import { HttpError, json } from './http';
 import { fullImagePrompt } from './prompts';
 import { providers, withFallback } from './providers/registry';
-import { imagePath, removeImage, uploadImage } from './storage';
+import { compactPath, imagePath, isCompact, removeImage, uploadImage } from './storage';
 import { revisePage } from './story';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -213,4 +213,52 @@ async function withStatus(db: ReturnType<typeof adminDb>, page: DreamPage): Prom
     return { page, dream_status: 'ready' };
   }
   return { page, dream_status: 'generating' };
+}
+
+const COMPACT_MAX_BYTES = 400 * 1024;
+
+/** True when the bytes really are a WebP or JPEG (not just labelled as one). */
+function sniffImage(b: Uint8Array): 'image/webp' | 'image/jpeg' | null {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  const ascii = (i: number, n: number) => String.fromCharCode(...b.subarray(i, i + n));
+  if (b.length > 12 && ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+/**
+ * POST /dreams/:id/pages/:n/compact  body: the picture re-encoded small (WebP or JPEG) by the app.
+ * Workers on the free plan have ~10ms of CPU, too little to re-encode images here, so the browser
+ * does it and this just swaps the stored file for the smaller one.
+ */
+export async function compactPage(req: Request, env: Env, dreamId: string, pageNo: number): Promise<Response> {
+  const user = await requireUser(req, env);
+  const len = Number(req.headers.get('Content-Length') ?? 0);
+  if (len > COMPACT_MAX_BYTES) throw new HttpError(413, 'Picture too large', 'too_large');
+  const bytes = new Uint8Array(await req.arrayBuffer());
+  if (bytes.length === 0 || bytes.length > COMPACT_MAX_BYTES) throw new HttpError(413, 'Picture too large', 'too_large');
+  const contentType = sniffImage(bytes);
+  if (!contentType) throw new HttpError(400, 'Not a WebP or JPEG picture', 'bad_request');
+
+  const db = adminDb(env);
+  const page = await loadOwnPage(db, user.id, dreamId, pageNo);
+  if (!page.image_key) throw new HttpError(409, 'This scene has no picture yet', 'not_painted');
+  if (isCompact(page.image_key)) return json({ page });
+
+  const path = compactPath(page.image_key, contentType);
+  await uploadImage(db, path, bytes.buffer, contentType);
+  // Only swap if nobody repainted the page meanwhile.
+  const { data: updated, error } = await db
+    .from('dream_pages')
+    .update({ image_key: path })
+    .eq('id', page.id)
+    .eq('image_key', page.image_key)
+    .select()
+    .maybeSingle<DreamPage>();
+  if (error) throw error;
+  if (!updated) {
+    await removeImage(db, path);
+    throw new HttpError(409, 'The scene changed while shrinking', 'changed');
+  }
+  await removeImage(db, page.image_key);
+  return json({ page: updated });
 }

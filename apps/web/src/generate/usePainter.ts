@@ -1,6 +1,7 @@
 import type { DreamPage, DreamStatus } from '@dreamjar/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fixPage, paintPage } from '../lib/api';
+import { compactPage, fixPage, paintPage } from '../lib/api';
+import { isCompactKey, shrinkImage } from '../lib/compact';
 import { signedImageUrls } from '../lib/images';
 
 export type PaintState = 'waiting' | 'painting' | 'done' | 'failed';
@@ -28,6 +29,33 @@ export function usePainter(dreamId: string, initialPages: DreamPage[], initialSt
     setPages((ps) => ps.map((p) => (p.image_key && urls[p.image_key] ? { ...p, url: urls[p.image_key] } : p)));
   }, []);
 
+  /**
+   * Shrinks a page's stored picture in the background (best effort, one at a time).
+   * The full-size version keeps showing until the small one is signed, so nothing flickers.
+   */
+  const shrinkQueue = useRef(Promise.resolve());
+  const shrink = useCallback(
+    (pageNo: number, key: string) => {
+      if (isCompactKey(key)) return;
+      shrinkQueue.current = shrinkQueue.current.then(async () => {
+        try {
+          const [url] = Object.values(await signedImageUrls([key], 300));
+          if (!url) return;
+          const small = await shrinkImage(url);
+          if (!small) return;
+          const { page } = await compactPage(dreamId, pageNo, small);
+          if (page.image_key) {
+            const urls = await signedImageUrls([page.image_key]);
+            setPages((ps) => ps.map((p) => (p.page_no === pageNo && p.image_key === key ? { ...p, ...page, url: urls[page.image_key!] ?? p.url } : p)));
+          }
+        } catch {
+          // Keeping the full-size picture is fine; it will be retried next time the dream is opened.
+        }
+      });
+    },
+    [dreamId],
+  );
+
   const paintOne = useCallback(
     async (pageNo: number, redraw = false) => {
       update(pageNo, { state: 'painting', error: undefined });
@@ -36,7 +64,10 @@ export function usePainter(dreamId: string, initialPages: DreamPage[], initialSt
           const res = await paintPage(dreamId, pageNo, redraw);
           update(pageNo, { ...res.page, state: 'done' });
           setStatus(res.dream_status);
-          if (res.page.image_key) await sign([res.page.image_key]);
+          if (res.page.image_key) {
+            await sign([res.page.image_key]);
+            shrink(pageNo, res.page.image_key);
+          }
           return;
         } catch (e) {
           const err = e as Error & { status?: number };
@@ -48,7 +79,7 @@ export function usePainter(dreamId: string, initialPages: DreamPage[], initialSt
         }
       }
     },
-    [dreamId, sign],
+    [dreamId, sign, shrink],
   );
 
   useEffect(() => {
@@ -56,12 +87,14 @@ export function usePainter(dreamId: string, initialPages: DreamPage[], initialSt
     started.current = true;
     const done = initialPages.filter((p) => p.image_key).map((p) => p.image_key!);
     if (done.length) void sign(done);
+    // Older full-size pictures get shrunk when the dream is opened.
+    initialPages.forEach((p) => p.image_key && shrink(p.page_no, p.image_key));
     const queue = initialPages.filter((p) => !p.image_key).map((p) => p.page_no);
     const worker = async () => {
       for (let n = queue.shift(); n !== undefined; n = queue.shift()) await paintOne(n);
     };
     void Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  }, [initialPages, paintOne, sign]);
+  }, [initialPages, paintOne, sign, shrink]);
 
   /** "Fix details": rewrite + repaint. Returns a message when only the text changed. */
   const fix = useCallback(
@@ -71,14 +104,17 @@ export function usePainter(dreamId: string, initialPages: DreamPage[], initialSt
         const res = await fixPage(dreamId, pageNo, note);
         update(pageNo, { ...res.page, state: 'done' });
         setStatus(res.dream_status);
-        if (res.repainted && res.page.image_key) await sign([res.page.image_key]);
+        if (res.repainted && res.page.image_key) {
+          await sign([res.page.image_key]);
+          shrink(pageNo, res.page.image_key);
+        }
         return res.repainted ? null : 'I updated the words. The picture stayed the same (no redraws left for this scene).';
       } catch (e) {
         update(pageNo, { state: 'done' });
         throw e;
       }
     },
-    [dreamId, sign],
+    [dreamId, sign, shrink],
   );
 
   return { pages, status, fix, retry: (pageNo: number) => paintOne(pageNo), redraw: (pageNo: number) => paintOne(pageNo, true) };

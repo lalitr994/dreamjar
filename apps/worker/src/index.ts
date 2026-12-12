@@ -1,7 +1,7 @@
 import type { MeResponse } from '@dreamjar/shared';
 import { requireUser } from './auth';
 import { adminDb, rateLimit, todayDream } from './db';
-import { createDream, fixPage, paintPage } from './dreams';
+import { createDream, fixPage, paintPage, compactPage } from './dreams';
 import type { Env } from './env';
 import { corsHeaders, HttpError, json } from './http';
 import { providers, withFallback } from './providers/registry';
@@ -58,6 +58,11 @@ const routes: [method: string, path: RegExp, handler: Handler][] = [
     'POST',
     new RegExp(`^/dreams/${UUID}/pages/([1-4])/fix$`),
     (req, env, [id, n]) => fixPage(req, env, id, Number(n)),
+  ],
+  [
+    'POST',
+    new RegExp(`^/dreams/${UUID}/pages/([1-4])/compact$`),
+    (req, env, [id, n]) => compactPage(req, env, id, Number(n)),
   ],
 ];
 

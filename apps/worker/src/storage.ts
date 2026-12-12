@@ -8,6 +8,14 @@ export function imagePath(userId: string, dreamId: string, pageNo: number, versi
   return `${userId}/${dreamId}/${pageNo}-${version}.${ext}`;
 }
 
+/** Shrunk copies get a "-c" suffix so the app knows not to shrink them again. */
+export function compactPath(oldPath: string, contentType: string): string {
+  const ext = contentType.includes('webp') ? 'webp' : 'jpg';
+  return oldPath.replace(/(-c)?\.(jpg|png|webp)$/, `-c.${ext}`);
+}
+
+export const isCompact = (path: string) => /-c\.(jpg|webp)$/.test(path);
+
 /** Upload with the service-role client (users have no insert policy). */
 export async function uploadImage(
   db: SupabaseClient,

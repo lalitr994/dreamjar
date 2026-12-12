@@ -48,3 +48,12 @@ console.log('all story/safety tests passed');
   assert.equal(pageCountFor('word '.repeat(150)), 4);
   console.log('page count tests passed');
 }
+
+// Shrunk copies are named so they are never shrunk twice.
+{
+  const { compactPath, isCompact } = await import('../apps/worker/src/storage.ts');
+  assert.equal(compactPath('u/d/2-1.jpg', 'image/webp'), 'u/d/2-1-c.webp');
+  assert.equal(compactPath('u/d/2-1.png', 'image/jpeg'), 'u/d/2-1-c.jpg');
+  assert.ok(isCompact('u/d/2-1-c.webp') && !isCompact('u/d/2-1.jpg'));
+  console.log('compact path tests passed');
+}

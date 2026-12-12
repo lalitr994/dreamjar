@@ -1,4 +1,4 @@
-import type { CreateDreamRequest, DreamWithPages, FixPageResponse, MeResponse, PageImageResponse } from '@dreamjar/shared';
+import type { CreateDreamRequest, DreamPage, DreamWithPages, FixPageResponse, MeResponse, PageImageResponse } from '@dreamjar/shared';
 import { supabase } from './supabase';
 
 const API = (import.meta.env.VITE_API_URL as string) ?? 'http://localhost:8787';
@@ -19,7 +19,7 @@ export async function api<T>(
   const headers = new Headers(init.headers);
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (init.turnstileToken) headers.set('X-Turnstile-Token', init.turnstileToken);
-  if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
+  if (init.body && !(init.body instanceof FormData) && !(init.body instanceof Blob) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   const res = await fetch(`${API}${path}`, { ...init, headers });
@@ -41,3 +41,11 @@ export const paintPage = (dreamId: string, pageNo: number, redraw = false) =>
 
 export const fixPage = (dreamId: string, pageNo: number, note: string) =>
   api<FixPageResponse>(`/dreams/${dreamId}/pages/${pageNo}/fix`, { method: 'POST', body: JSON.stringify({ note }) });
+
+/** Sends the small re-encoded copy of a page's picture; the Worker swaps it in for the original. */
+export const compactPage = (dreamId: string, pageNo: number, image: Blob) =>
+  api<{ page: DreamPage }>(`/dreams/${dreamId}/pages/${pageNo}/compact`, {
+    method: 'POST',
+    body: image,
+    headers: { 'Content-Type': image.type },
+  });
