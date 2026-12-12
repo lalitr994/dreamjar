@@ -28,3 +28,7 @@ SUPABASE_URL = "https://syncwqmcqfzkdhtiqjrx.supabase.co"
 #   TURNSTILE_SECRET_KEY        - free
 #   POLLINATIONS_TOKEN          - optional, raises Pollinations' anonymous rate limit
 # Optional model overrides (vars): GROQ_STORY_MODEL, CF_STORY_MODEL, CF_IMAGE_MODEL
+
+[observability]
+enabled = true
+head_sampling_rate = 1
