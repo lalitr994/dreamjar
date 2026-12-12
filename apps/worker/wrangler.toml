@@ -11,11 +11,13 @@ binding = "AI"
 
 [vars]
 # Comma-separated web origins allowed by CORS
-ALLOWED_ORIGINS = "http://localhost:5173"
+ALLOWED_ORIGINS = "https://dreamjar.pages.dev,http://localhost:5173"
 # Provider selection: "primary,fallback" - swap by config, no code changes
 PROVIDERS_STT = "groq-whisper,cf-whisper"
 PROVIDERS_STORY = "groq-llama,cf-llm"
 PROVIDERS_IMAGE = "cf-flux,pollinations"
+# Groq text model for stories (Groq retired Llama; GPT OSS 120B is free)
+GROQ_STORY_MODEL = "openai/gpt-oss-120b"
 # SUPABASE_URL is set here too (not secret); fill in yours
 SUPABASE_URL = "https://syncwqmcqfzkdhtiqjrx.supabase.co"
 

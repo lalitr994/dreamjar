@@ -8,9 +8,11 @@ export const groqLlama: StoryProvider = {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: env.GROQ_STORY_MODEL || 'llama-3.3-70b-versatile',
+        model: env.GROQ_STORY_MODEL || 'openai/gpt-oss-120b',
         temperature: 0.8,
-        max_tokens: 1200,
+        // gpt-oss models reason before answering; keep that short so tokens go to the story.
+        ...((env.GROQ_STORY_MODEL || 'openai/gpt-oss-120b').startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
+        max_tokens: 2500,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: system },
