@@ -10,6 +10,9 @@ export function PrivacyNotice() {
         To make the storybook, your dream text is sent to an AI service to write the story and draw
         the pictures. It isn’t used to identify you. You can delete any dream at any time.
       </p>
+      <p>
+        <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a>
+      </p>
     </details>
   );
 }

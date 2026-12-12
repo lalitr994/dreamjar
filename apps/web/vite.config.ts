@@ -25,7 +25,7 @@ export default defineConfig({
       },
       workbox: {
         // Never cache API or auth calls
-        navigateFallbackDenylist: [/^\/auth/],
+        navigateFallbackDenylist: [/^\/auth/, /^\/privacy/, /^\/terms/], // static pages, not the app
       },
     }),
   ],
