@@ -1,4 +1,4 @@
-import type { Mood, Style } from '@dreamjar/shared';
+import { pageCountFor, type Mood, type Style } from '@dreamjar/shared';
 
 /** The look appended to every scene, per style, so a book stays visually consistent. */
 const STYLE_LOOK: Record<Style, string> = {
@@ -27,7 +27,7 @@ const MOOD_TONE: Record<Mood, { grown: string; cute: string }> = {
 };
 
 const SHARED_RULES = `- Return ONLY a JSON object: {"title": string, "pages": [{"text": string, "scene_prompt": string}]}
-- 3 or 4 pages. Each "text" is 1-2 sentences (max 40 words), second person ("You ..."), present tense.
+- Exactly the number of pages asked for (2 to 4). Each "text" is 1-2 sentences (max 40 words), second person ("You ..."), present tense.
 - "title" is 2-6 words, no quotes or emoji.
 - Keep the dream's real story beats, places and characters, in order. Do not invent a different plot.
 - Replace real people's names with roles ("your friend", "your sister", "your teacher"). No celebrities, brands or logos.
@@ -57,6 +57,8 @@ export const storySystemPrompt = (style: Style): string => STORY_PROMPTS[audienc
 
 export function storyUserPrompt(transcript: string, mood: Mood, style: Style): string {
   return `Mood of the dream: ${MOOD_TONE[mood][audience(style)]}.
+
+Pages: exactly ${pageCountFor(transcript)} - one per key moment of the dream.
 
 Dream (spoken, may be messy):
 """

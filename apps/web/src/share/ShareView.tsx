@@ -2,6 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   canvasToBlob,
   drawCard,
+  drawVideoFrame,
+  VIDEO_SECONDS,
+  drawFilmFrame,
+  filmSeconds,
   ensureFonts,
   loadImage,
   pickVideoMime,
@@ -19,13 +23,14 @@ export interface ShareInput {
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'dream';
 
-/** Share screen: live 9:16 card preview, "hide dream text", cover picker, PNG + 10s video export. */
+/** Share screen: live 9:16 card preview, "hide dream text", cover picker, PNG, dream film and 10s clip export. */
 export function ShareView({ input, onBack }: { input: ShareInput; onBack: () => void }) {
   const cardRef = useRef<HTMLCanvasElement>(null);
   const videoCanvas = useRef<HTMLCanvasElement>(null);
   const [assets, setAssets] = useState<ShareAssets | null>(null);
   const [hideText, setHideText] = useState(false);
   const [cover, setCover] = useState(0);
+  const [recordingSeconds, setRecordingSeconds] = useState(10);
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState<{ url: string; blob: Blob } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -74,12 +79,15 @@ export function ShareView({ input, onBack }: { input: ShareInput; onBack: () => 
     }
   };
 
-  const makeVideo = async () => {
+  const makeVideo = async (kind: 'short' | 'film') => {
     if (!videoCanvas.current || !assets) return;
     setMsg(null);
     setProgress(0);
+    const timeline =
+      kind === 'film' ? { seconds: filmSeconds(assets.pages.length), draw: drawFilmFrame } : { seconds: VIDEO_SECONDS, draw: drawVideoFrame };
+    setRecordingSeconds(Math.round(timeline.seconds));
     try {
-      const blob = await recordVideo(videoCanvas.current, assets, { hideText, coverIndex: cover }, setProgress);
+      const blob = await recordVideo(videoCanvas.current, assets, { hideText, coverIndex: cover }, setProgress, timeline);
       setVideo({ blob, url: URL.createObjectURL(blob) });
     } catch (e) {
       setMsg((e as Error).message);
@@ -108,7 +116,7 @@ export function ShareView({ input, onBack }: { input: ShareInput; onBack: () => 
         )}
         {progress !== null && (
           <div className="share-recording">
-            <span className="spinner light" /> Recording… {Math.round(progress * 10)}s / 10s
+            <span className="spinner light" /> Recording… {Math.round(progress * recordingSeconds)}s / {recordingSeconds}s
           </div>
         )}
       </div>
@@ -148,9 +156,14 @@ export function ShareView({ input, onBack }: { input: ShareInput; onBack: () => 
           <>
             <button className="btn btn-primary" onClick={saveCard} disabled={!assets}>🖼️ Save story card</button>
             {canVideo && (
-              <button className="btn btn-soft" onClick={makeVideo} disabled={!assets || progress !== null}>
-                🎬 Make 10s video
-              </button>
+              <>
+                <button className="btn btn-soft" onClick={() => makeVideo('film')} disabled={!assets || progress !== null}>
+                  🎬 Make dream film
+                </button>
+                <button className="btn btn-ghost" onClick={() => makeVideo('short')} disabled={!assets || progress !== null}>
+                  Quick 10s clip
+                </button>
+              </>
             )}
           </>
         )}

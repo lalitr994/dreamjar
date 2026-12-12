@@ -1,5 +1,6 @@
 import type { Env } from '../env';
 import { cfFlux } from './cf-flux';
+import { cfFlux2 } from './cf-flux2';
 import { cfLlm } from './cf-llm';
 import { cfWhisper } from './cf-whisper';
 import { groqLlama } from './groq-llama';
@@ -17,6 +18,7 @@ const story: Record<string, StoryProvider> = {
   [cfLlm.id]: cfLlm,
 };
 const image: Record<string, ImageProvider> = {
+  [cfFlux2.id]: cfFlux2,
   [cfFlux.id]: cfFlux,
   [pollinations.id]: pollinations,
 };

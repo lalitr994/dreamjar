@@ -13,4 +13,5 @@ export interface Env {
   GROQ_STORY_MODEL?: string;
   CF_STORY_MODEL?: string;
   CF_IMAGE_MODEL?: string;
+  CF_IMAGE2_MODEL?: string;
 }

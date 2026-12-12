@@ -39,3 +39,12 @@ const st = softenStory({ title: 'T', pages: [{ text: 'You were nude. Then you fl
 assert.equal(st.pages[0].text, 'Then you flew.');
 assert.equal(st.pages[0].scene_prompt, 'a friendly little ghost');
 console.log('all story/safety tests passed');
+
+// Page count follows how much was remembered.
+{
+  const { pageCountFor } = await import('../packages/shared/src/index.ts');
+  assert.equal(pageCountFor('I was flying over a city.'), 2);
+  assert.equal(pageCountFor('word '.repeat(60)), 3);
+  assert.equal(pageCountFor('word '.repeat(150)), 4);
+  console.log('page count tests passed');
+}
