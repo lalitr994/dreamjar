@@ -51,17 +51,17 @@ const routes: [method: string, path: RegExp, handler: Handler][] = [
   ['POST', /^\/dreams$/, (req, env) => createDream(req, env)],
   [
     'POST',
-    new RegExp(`^/dreams/${UUID}/pages/([1-4])/image$`),
+    new RegExp(`^/dreams/${UUID}/pages/([1-6])/image$`),
     (req, env, [id, n]) => paintPage(req, env, id, Number(n)),
   ],
   [
     'POST',
-    new RegExp(`^/dreams/${UUID}/pages/([1-4])/fix$`),
+    new RegExp(`^/dreams/${UUID}/pages/([1-6])/fix$`),
     (req, env, [id, n]) => fixPage(req, env, id, Number(n)),
   ],
   [
     'POST',
-    new RegExp(`^/dreams/${UUID}/pages/([1-4])/compact$`),
+    new RegExp(`^/dreams/${UUID}/pages/([1-6])/compact$`),
     (req, env, [id, n]) => compactPage(req, env, id, Number(n)),
   ],
 ];

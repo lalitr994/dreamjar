@@ -11,12 +11,14 @@ const wrapped = 'Sure! Here it is:\n```json\n' + JSON.stringify({
     { text: '', scene_prompt: 'dropped: empty text' },
     { text: 'Tea.', scene_prompt: 'tea with the moon' },
     { text: 'Sleep.', scene_prompt: 'hammock between stars' },
-    { text: 'Extra.', scene_prompt: 'fifth page capped' },
+    { text: 'Extra.', scene_prompt: 'fifth page kept' },
+    { text: 'More.', scene_prompt: 'sixth page kept' },
+    { text: 'Too many.', scene_prompt: 'seventh page capped' },
   ],
 }) + '\n```';
 const s = parseStory(wrapped);
 assert.equal(s.title, 'The Cloud House');
-assert.equal(s.pages.length, 4);
+assert.equal(s.pages.length, 6); // capped at LIMITS.pagesMax
 assert.equal(s.pages[2].text, 'Tea.');
 assert.throws(() => parseStory({ title: 'x', pages: [{ text: 'a', scene_prompt: 'b' }] }), /usable pages/);
 assert.throws(() => parseStory('no json here'), /No JSON/);
@@ -46,6 +48,8 @@ console.log('all story/safety tests passed');
   assert.equal(pageCountFor('I was flying over a city.'), 2);
   assert.equal(pageCountFor('word '.repeat(60)), 3);
   assert.equal(pageCountFor('word '.repeat(150)), 4);
+  assert.equal(pageCountFor('word '.repeat(190)), 5);
+  assert.equal(pageCountFor('word '.repeat(260)), 6);
   console.log('page count tests passed');
 }
 

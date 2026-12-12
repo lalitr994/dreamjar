@@ -13,7 +13,7 @@ export interface StoryPage {
 
 export interface Story {
   title: string;
-  pages: StoryPage[]; // 2-4 pages, scaled to how much the dreamer remembered
+  pages: StoryPage[]; // 2-6 pages, scaled to how much the dreamer remembered
 }
 
 export type DreamStatus = 'generating' | 'ready' | 'failed';
@@ -76,14 +76,16 @@ export function pageCountFor(transcript: string): number {
   const words = transcript.trim().split(/\s+/).filter(Boolean).length;
   if (words < 40) return 2;
   if (words < 110) return 3;
-  return 4;
+  if (words < 160) return 4;
+  if (words < 220) return 5;
+  return 6;
 }
 
 export const LIMITS = {
   transcriptMin: 15,
   transcriptMax: 5000,
   pagesMin: 2,
-  pagesMax: 4,
+  pagesMax: 6,
   pageTextMax: 400,
   titleMax: 60,
   redrawsPerPage: 3,

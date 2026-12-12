@@ -27,7 +27,7 @@ const MOOD_TONE: Record<Mood, { grown: string; cute: string }> = {
 };
 
 const SHARED_RULES = `- Return ONLY a JSON object: {"title": string, "pages": [{"text": string, "scene_prompt": string}]}
-- Exactly the number of pages asked for (2 to 4). Each "text" is 1-2 sentences (max 40 words), second person ("You ..."), present tense.
+- Exactly the number of pages asked for (2 to 6). Each "text" is 1-2 sentences (max 40 words), second person ("You ..."), present tense.
 - "title" is 2-6 words, no quotes or emoji.
 - Keep the dream's real story beats, places and characters, in order. Do not invent a different plot.
 - Replace real people's names with roles ("your friend", "your sister", "your teacher"). No celebrities, brands or logos.
