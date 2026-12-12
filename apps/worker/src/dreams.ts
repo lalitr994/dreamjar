@@ -1,6 +1,9 @@
 import {
   LIMITS,
   MOODS,
+  STYLES,
+  DEFAULT_STYLE,
+  type Style,
   type CreateDreamRequest,
   type Dream,
   type DreamPage,
@@ -32,6 +35,7 @@ export async function createDream(req: Request, env: Env): Promise<Response> {
   if (transcript.length < LIMITS.transcriptMin || transcript.length > LIMITS.transcriptMax)
     throw new HttpError(400, 'Tell me a little more about your dream', 'bad_request');
   if (!mood || !MOODS.includes(mood)) throw new HttpError(400, 'Pick a mood', 'bad_request');
+  const style: Style = body?.style && STYLES.includes(body.style) ? body.style : DEFAULT_STYLE;
 
   const db = adminDb(env);
   // Deleting today's dream frees the date, so also cap creations per day (allows retries after failures).
@@ -39,19 +43,21 @@ export async function createDream(req: Request, env: Env): Promise<Response> {
   const dreamDate = localDate(await getTimezone(db, user.id));
 
   // The unique (user_id, dream_date) constraint is the real 1-per-day lock - no race possible.
-  const { data: dream, error } = await db
-    .from('dreams')
-    .insert({ user_id: user.id, dream_date: dreamDate, transcript, mood, status: 'generating' })
-    .select()
-    .single<Dream>();
+  const row = { user_id: user.id, dream_date: dreamDate, transcript, mood, status: 'generating' };
+  let { data: dream, error } = await db.from('dreams').insert({ ...row, style }).select().single<Dream>();
+  if (error && /style/i.test(error.message)) {
+    // Database not migrated yet (0004_style.sql): save without the column rather than fail.
+    ({ data: dream, error } = await db.from('dreams').insert(row).select().single<Dream>());
+  }
   if (error) {
     if (error.code === '23505')
       throw new HttpError(409, 'You’ve already caught today’s dream. See you tomorrow night!', 'already_today');
     throw error;
   }
+  if (!dream) throw new HttpError(500, 'Could not save your dream', 'db_error');
 
   try {
-    const story = await writeStory(transcript, mood, env);
+    const story = await writeStory(transcript, mood, style, env);
 
     const { data: pages, error: pagesError } = await db
       .from('dream_pages')
@@ -104,13 +110,21 @@ async function loadOwnPage(db: SupabaseClient, userId: string, dreamId: string, 
 }
 
 /** Paints (or repaints) one page and stores the image. Caller checks redraw caps. */
+async function dreamStyle(db: SupabaseClient, dreamId: string): Promise<Style> {
+  const { data, error } = await db.from('dreams').select('style').eq('id', dreamId).maybeSingle<{ style: string }>();
+  // Before the 0004 migration there is no column: those dreams were made in the storybook look.
+  if (error || !data) return 'storybook';
+  return STYLES.includes(data.style as Style) ? (data.style as Style) : DEFAULT_STYLE;
+}
+
 async function paint(db: SupabaseClient, env: Env, userId: string, page: DreamPage, redraw: boolean): Promise<DreamPage> {
   await rateLimit(db, userId, 'image', IMAGE_CALLS_PER_DAY);
+  const style = await dreamStyle(db, page.dream_id);
   const seed = Math.floor(Math.random() * 2 ** 31);
   let img;
   try {
     ({ result: img } = await withFallback(providers.image(env), (p) =>
-      p.generate(fullImagePrompt(page.scene_prompt), env, { seed }),
+      p.generate(fullImagePrompt(page.scene_prompt, style), env, { seed }),
     ));
   } catch (err) {
     await refundUsage(db, userId, 'image');
@@ -166,12 +180,13 @@ export async function fixPage(req: Request, env: Env, dreamId: string, pageNo: n
   const page = await loadOwnPage(db, user.id, dreamId, pageNo);
   await rateLimit(db, user.id, 'fix', FIXES_PER_DAY);
 
-  const [{ data: dream }, { data: others }] = await Promise.all([
+  const [{ data: dream }, { data: others }, style] = await Promise.all([
     db.from('dreams').select('title').eq('id', dreamId).single<{ title: string | null }>(),
     db.from('dream_pages').select('text, scene_prompt').eq('dream_id', dreamId).neq('page_no', pageNo).order('page_no'),
+    dreamStyle(db, dreamId),
   ]);
   const revised = await revisePage(
-    { title: dream?.title ?? '', page: { text: page.text, scene_prompt: page.scene_prompt }, note, otherPages: others ?? [] },
+    { title: dream?.title ?? '', page: { text: page.text, scene_prompt: page.scene_prompt }, note, otherPages: others ?? [], style },
     env,
   );
 

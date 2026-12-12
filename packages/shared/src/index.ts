@@ -1,6 +1,11 @@
 export const MOODS = ['happy', 'weird', 'scary', 'calm'] as const;
 export type Mood = (typeof MOODS)[number];
 
+/** Look of the pictures and voice of the story. Cinematic is the default. */
+export const STYLES = ['cinematic', 'painterly', 'storybook'] as const;
+export type Style = (typeof STYLES)[number];
+export const DEFAULT_STYLE: Style = 'cinematic';
+
 export interface StoryPage {
   text: string;
   scene_prompt: string;
@@ -19,6 +24,7 @@ export interface Dream {
   dream_date: string; // YYYY-MM-DD, user's local date
   transcript: string;
   mood: Mood;
+  style: Style;
   title: string | null;
   status: DreamStatus;
   is_private: boolean;
@@ -47,6 +53,7 @@ export interface MeResponse {
 export interface CreateDreamRequest {
   transcript: string;
   mood: Mood;
+  style?: Style;
 }
 
 export interface DreamWithPages {

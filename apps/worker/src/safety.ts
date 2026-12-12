@@ -1,11 +1,11 @@
-import type { Story } from '@dreamjar/shared';
+import type { Story, Style } from '@dreamjar/shared';
 
 /**
  * Second line of defence after the LLM's softening instructions.
  * Image models are the risky part, so scene prompts get a word-level rewrite:
  * dark/adult words are swapped for cute equivalents, unknown hard terms are dropped.
  */
-const SWAPS: [RegExp, string][] = [
+const CUTE_SWAPS: [RegExp, string][] = [
   [/\b(blood(y|ied)?|gore|guts|wounds?|bleeding)\b/gi, 'glitter'],
   [/\b(corpses?|dead bod(y|ies)|skeletons?|skulls?)\b/gi, 'sleepy teddy bears'],
   [/\b(kill(s|ed|ing)?|murder(s|ed|ing)?|stab(s|bed|bing)?|shoot(s|ing)?|shot)\b/gi, 'boop'],
@@ -27,26 +27,37 @@ const SWAPS: [RegExp, string][] = [
   [/\b(drunk|drugs?|cigarettes?|beer|alcohol)\b/gi, 'lemonade'],
 ];
 
-// Terms with no cute equivalent: remove the whole sentence containing them.
+/** Grown-up styles keep the mood but never show graphic harm. */
+const GROWN_SWAPS: [RegExp, string][] = [
+  [/\b(blood(y|ied)?|gore|guts|wounds?|bleeding)\b/gi, 'shadows'],
+  [/\b(corpses?|dead bod(y|ies))\b/gi, 'still silhouettes'],
+  [/\b(kill(s|ed|ing)?|murder(s|ed|ing)?|stab(s|bed|bing)?|shoot(s|ing)?|shot)\b/gi, 'chase'],
+  [/\b(guns|rifles|pistols|weapons|knives|swords|bombs|grenades)\b/gi, 'flashlights'],
+  [/\b(gun|rifle|pistol|weapon|knife|sword|bomb|grenade)\b/gi, 'flashlight'],
+  [/\b(drown(s|ed|ing)?)\b/gi, 'sinking slowly'],
+  [/\b(drugs?|cigarettes?)\b/gi, 'glowing lights'],
+];
+
+// Terms with no safe equivalent: remove the whole sentence containing them.
 const DROP = /\b(naked|nude|nudity|sex(ual|y)?|kiss(es|ing)?|lingerie|underwear|breasts?|suicide|self[- ]harm|torture|abuse)\b/i;
 
-export function softenPrompt(prompt: string): string {
+export function softenPrompt(prompt: string, style: Style = 'storybook'): string {
   let out = prompt
     .split(/(?<=[.!?])\s+/)
     .filter((sentence) => !DROP.test(sentence))
     .join(' ');
-  for (const [re, cute] of SWAPS) out = out.replace(re, cute);
+  for (const [re, safe] of style === 'storybook' ? CUTE_SWAPS : GROWN_SWAPS) out = out.replace(re, safe);
   out = out.trim();
-  return out || 'a cozy dreamy night scene with soft clouds, stars and a smiling moon';
+  return out || (style === 'storybook' ? 'a cozy dreamy night scene with soft clouds, stars and a smiling moon' : 'a quiet moonlit landscape under drifting clouds and stars');
 }
 
-export function softenStory(story: Story): Story {
+export function softenStory(story: Story, style: Style = 'storybook'): Story {
   return {
     title: story.title,
     pages: story.pages.map((p) => ({
       // Page text is shown to the user (their own dream) - only drop adult terms there.
       text: DROP.test(p.text) ? p.text.split(/(?<=[.!?])\s+/).filter((s) => !DROP.test(s)).join(' ') || '…and the dream drifted on.' : p.text,
-      scene_prompt: softenPrompt(p.scene_prompt),
+      scene_prompt: softenPrompt(p.scene_prompt, style),
     })),
   };
 }

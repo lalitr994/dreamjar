@@ -1,16 +1,25 @@
-import type { Mood } from '@dreamjar/shared';
+import { DEFAULT_STYLE, STYLES, type Mood, type Style } from '@dreamjar/shared';
 import { motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { HoldToTalk } from './HoldToTalk';
 import { MoodChips } from './MoodChips';
+import { StyleChips } from './StyleChips';
 import { useSpeechCapture } from './useSpeechCapture';
 
 export interface DreamDraft {
   transcript: string;
   mood: Mood;
+  style: Style;
 }
 
 const MIN_CHARS = 15;
+const STYLE_KEY = 'dreamjar:style';
+
+/** The picked style sticks across days (it's a taste, not part of one dream). */
+function loadStyle(): Style {
+  const saved = localStorage.getItem(STYLE_KEY);
+  return saved && (STYLES as readonly string[]).includes(saved) ? (saved as Style) : DEFAULT_STYLE;
+}
 
 function loadDraft(key: string): { transcript: string; mood: Mood | null } {
   try {
@@ -36,6 +45,9 @@ export function CaptureScreen({
   const initial = useRef(loadDraft(draftKey)).current;
   const speech = useSpeechCapture(initial.transcript);
   const [mood, setMood] = useState<Mood | null>(initial.mood);
+  const [style, setStyle] = useState<Style>(loadStyle);
+
+  useEffect(() => localStorage.setItem(STYLE_KEY, style), [style]);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const listening = speech.status === 'listening';
 
@@ -84,12 +96,15 @@ export function CaptureScreen({
       <p className="field-label">How did it feel?</p>
       <MoodChips value={mood} onChange={setMood} />
 
+      <p className="field-label">Picture style</p>
+      <StyleChips value={style} onChange={setStyle} />
+
       <button
         className="btn btn-primary btn-wide"
         disabled={!ready || submitting}
         onClick={() => {
           if (!mood) return;
-          onSubmit({ transcript: speech.transcript.trim(), mood });
+          onSubmit({ transcript: speech.transcript.trim(), mood, style });
         }}
       >
         {submitting ? 'Making your storybook…' : '✨ Make my storybook'}

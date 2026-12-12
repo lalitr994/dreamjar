@@ -31,6 +31,10 @@ assert.ok(!/zombie|burning|kiss|blood/i.test(p), p);
 assert.ok(/sleepy pajama friend/.test(p) && /glitter/.test(p), p);
 assert.equal(softenPrompt('Naked people.'), 'a cozy dreamy night scene with soft clouds, stars and a smiling moon');
 assert.equal(softenPrompt('A Bloodhound puppy'), 'A Bloodhound puppy'); // word boundary: no false hit
+// Grown-up styles keep monsters and mood but never show graphic harm or adult content.
+assert.equal(softenPrompt('A monster with a knife chases you.', 'cinematic'), 'A monster with a flashlight chases you.');
+assert.equal(softenPrompt('Blood on the floor of a dark hallway.', 'cinematic'), 'shadows on the floor of a dark hallway.');
+assert.equal(softenPrompt('Naked people.', 'painterly'), 'a quiet moonlit landscape under drifting clouds and stars');
 const st = softenStory({ title: 'T', pages: [{ text: 'You were nude. Then you flew.', scene_prompt: 'a ghost' }] });
 assert.equal(st.pages[0].text, 'Then you flew.');
 assert.equal(st.pages[0].scene_prompt, 'a friendly little ghost');
