@@ -9,7 +9,7 @@ import {
 } from '@dreamjar/shared';
 import { requireTurnstile, requireUser } from './auth';
 import { writeStory } from './story';
-import { adminDb, getTimezone, localDate, rateLimit } from './db';
+import { adminDb, getTimezone, localDate, rateLimit, refundUsage } from './db';
 import type { Env } from './env';
 import { HttpError, json } from './http';
 import { fullImagePrompt } from './prompts';
@@ -107,9 +107,15 @@ async function loadOwnPage(db: SupabaseClient, userId: string, dreamId: string, 
 async function paint(db: SupabaseClient, env: Env, userId: string, page: DreamPage, redraw: boolean): Promise<DreamPage> {
   await rateLimit(db, userId, 'image', IMAGE_CALLS_PER_DAY);
   const seed = Math.floor(Math.random() * 2 ** 31);
-  const { result: img } = await withFallback(providers.image(env), (p) =>
-    p.generate(fullImagePrompt(page.scene_prompt), env, { seed }),
-  );
+  let img;
+  try {
+    ({ result: img } = await withFallback(providers.image(env), (p) =>
+      p.generate(fullImagePrompt(page.scene_prompt), env, { seed }),
+    ));
+  } catch (err) {
+    await refundUsage(db, userId, 'image');
+    throw err;
+  }
 
   const version = page.redraw_count + (redraw ? 1 : 0);
   const path = imagePath(userId, page.dream_id, page.page_no, version, img.contentType);

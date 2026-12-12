@@ -42,3 +42,21 @@ export async function rateLimit(db: SupabaseClient, userId: string, kind: string
   if (error) throw error;
   if (data !== true) throw new HttpError(429, 'That’s enough for today - try again tomorrow', 'rate_limited');
 }
+
+/** Gives back one use after a failed attempt, so failures don't eat the daily allowance. */
+export async function refundUsage(db: SupabaseClient, userId: string, kind: string): Promise<void> {
+  try {
+    const day = new Date().toISOString().slice(0, 10); // bump_usage uses the DB's current_date (UTC)
+    const { data } = await db
+      .from('usage_counters')
+      .select('count')
+      .eq('user_id', userId)
+      .eq('day', day)
+      .eq('kind', kind)
+      .maybeSingle<{ count: number }>();
+    if (!data || data.count <= 0) return;
+    await db.from('usage_counters').update({ count: data.count - 1 }).eq('user_id', userId).eq('day', day).eq('kind', kind);
+  } catch {
+    // Best effort: never hide the original error.
+  }
+}
